@@ -3,7 +3,11 @@ import Base from '../../layouts/Base.astro';
 import { posts, allRubrics, url, plural } from '../../lib/posts.js';
 ---
 
-<Base title="Рубрики" active="rubrics">
+<Base
+  title="Рубрики"
+  description="Рубрики блога аналитика: A/B-тесты, SQL, Python, задачи с собеседований и всё, что вне выборки."
+  active="rubrics"
+>
   <section class="wrap page">
     <h1 class="section-title">Рубрики</h1>
     <div class="grid">
@@ -15,6 +19,7 @@ import { posts, allRubrics, url, plural } from '../../lib/posts.js';
               <span class="mono num">{String(i + 1).padStart(2, '0')}</span>
               <h2>{r.name}</h2>
               <span class="mono count">{plural(r.count, ['пост', 'поста', 'постов'])}</span>
+              {r.description && <span class="desc">{r.description}</span>}
               {last && <span class="last">Последний: {last.title}</span>}
             </a>
           );
@@ -57,6 +62,11 @@ import { posts, allRubrics, url, plural } from '../../lib/posts.js';
   }
   .count {
     font-size: 13px;
+    color: var(--muted);
+  }
+  .desc {
+    margin-top: 8px;
+    font-size: 14px;
     color: var(--muted);
   }
   .last {

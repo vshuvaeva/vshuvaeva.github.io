@@ -8,7 +8,7 @@ const latest = rest.slice(0, 8);
 const photo = config.photo ? url(config.photo) : channel.avatar ? url(channel.avatar) : null;
 ---
 
-<Base>
+<Base fullTitle={`${config.title} — блог аналитика: SQL, Python, A/B-тесты и собеседования`}>
   <section class="wrap hero">
     <div class="hero-text">
       <p class="eyebrow">{config.tagline}</p>

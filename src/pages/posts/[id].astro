@@ -1,7 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import PostCard from '../../components/PostCard.astro';
-import { posts, formatDate, url } from '../../lib/posts.js';
+import { posts, formatDate, url, config } from '../../lib/posts.js';
 
 export function getStaticPaths() {
   return posts.map((post, i) => ({
@@ -12,9 +12,40 @@ export function getStaticPaths() {
 
 const { post, newer, older } = Astro.props;
 const related = posts.filter((p) => p.rubric.slug === post.rubric.slug && p.id !== post.id).slice(0, 3);
+
+// Разметка для поисковиков: это статья блога, её автор, дата и путь по разделам
+const site = new URL('/', Astro.site).href;
+const pageUrl = new URL(`/posts/${post.id}/`, Astro.site).href;
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: post.title.slice(0, 110),
+    description: post.excerpt,
+    datePublished: post.date,
+    dateModified: post.date,
+    inLanguage: 'ru',
+    url: pageUrl,
+    mainEntityOfPage: pageUrl,
+    image: post.images.length ? post.images.map((src) => new URL(src, Astro.site).href) : undefined,
+    articleSection: post.rubric.name,
+    author: { '@id': `${site}#author` },
+    publisher: { '@id': `${site}#author` },
+    isPartOf: { '@id': `${site}#website` },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: config.title, item: site },
+      { '@type': 'ListItem', position: 2, name: post.rubric.name, item: new URL(`/rubrics/${post.rubric.slug}/`, Astro.site).href },
+      { '@type': 'ListItem', position: 3, name: post.title, item: pageUrl },
+    ],
+  },
+];
 ---
 
-<Base title={post.title} description={post.excerpt} image={post.images[0]}>
+<Base title={post.title} description={post.excerpt} image={post.images[0]} type="article" published={post.date} jsonLd={jsonLd}>
   <script is:inline define:vars={{ rubricName: post.rubric.name, postLabel: `#${post.id} ${post.title}` }}>
     // Какие рубрики читают: в Метрике «Параметры визитов → Просмотр поста»
     var inner = {};
@@ -34,9 +65,13 @@ const related = posts.filter((p) => p.rubric.slug === post.rubric.slug && p.id !
     {
       post.images.length > 0 && (
         <div class:list={['gallery', { multi: post.images.length > 1 }]}>
-          {post.images.map((src) => (
+          {post.images.map((src, i) => (
             <a href={src} target="_blank" rel="noopener">
-              <img src={src} alt="" loading="lazy" />
+              <img
+                src={src}
+                alt={post.images.length > 1 ? `${post.title} — иллюстрация ${i + 1}` : post.title}
+                loading={i === 0 ? 'eager' : 'lazy'}
+              />
             </a>
           ))}
         </div>
@@ -46,7 +81,7 @@ const related = posts.filter((p) => p.rubric.slug === post.rubric.slug && p.id !
     {
       post.videos.map((v) => (
         <a class="video" href={v.href} target="_blank" rel="noopener" data-track="video_click">
-          {v.thumb && <img src={v.thumb} alt="" loading="lazy" />}
+          {v.thumb && <img src={v.thumb} alt={`Видео: ${post.title}`} loading="lazy" />}
           <span class="play">▶ Смотреть видео в Telegram</span>
         </a>
       ))

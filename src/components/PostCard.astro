@@ -6,7 +6,7 @@ const cover = post.images[0] || post.videos[0]?.thumb;
 
 <article class:list={['card', 'post-card', { featured }]}>
   <a class="cover-link" href={url(`/posts/${post.id}/`)} aria-label={post.title}></a>
-  {cover && featured && <img class="cover" src={cover} alt="" loading="lazy" />}
+  {cover && featured && <img class="cover" src={cover} alt={post.title} loading="lazy" />}
   <div class="body">
     <div class="meta">
       <a class="chip" data-rubric={post.rubric.slug} href={url(`/rubrics/${post.rubric.slug}/`)}>{post.rubric.name}</a>

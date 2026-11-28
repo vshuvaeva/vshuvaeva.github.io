@@ -4,7 +4,11 @@ import { config, channel, statValue, url } from '../lib/posts.js';
 const photo = config.photo ? url(config.photo) : channel.avatar ? url(channel.avatar) : null;
 ---
 
-<Base title="Обо мне" active="about">
+<Base
+  fullTitle={`${config.owner?.publicName || 'Обо мне'} — старший продуктовый аналитик, автор блога «${config.title}»`}
+  description={(config.about || []).join(' ') || config.description}
+  active="about"
+>
   <section class="wrap about">
     <div>
       <p class="eyebrow">{config.tagline}</p>

@@ -11,9 +11,10 @@ const { rubric } = Astro.props;
 const list = posts.filter((p) => p.rubric.slug === rubric.slug);
 ---
 
-<Base title={rubric.name} active="rubrics">
+<Base title={`${rubric.name}: посты и разборы`} description={rubric.description} active="rubrics">
   <section class="wrap page">
     <h1 class="section-title">{rubric.name} <span class="mono count">{list.length}</span></h1>
+    {rubric.description && <p class="intro">{rubric.description}</p>}
     <div class="chips filters">
       <a class="chip" href={url('/posts/')}>Все</a>
       {
@@ -38,6 +39,12 @@ const list = posts.filter((p) => p.rubric.slug === rubric.slug);
     font-size: 0.5em;
     color: var(--accent);
     vertical-align: middle;
+  }
+  .intro {
+    max-width: 44em;
+    margin: 14px 0 0;
+    color: var(--ink-2);
+    font-size: 17px;
   }
   .filters {
     margin: 20px 0 32px;

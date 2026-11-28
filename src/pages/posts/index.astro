@@ -11,7 +11,11 @@ const byYear = Object.entries(
 ).sort((a, b) => Number(b[0]) - Number(a[0]));
 ---
 
-<Base title="Все посты" active="posts">
+<Base
+  title="Все посты"
+  description={`Все ${posts.length} постов блога: разборы SQL и Python, A/B-тесты, задачи с собеседований на аналитика и заметки о работе с данными.`}
+  active="posts"
+>
   <section class="wrap page">
     <h1 class="section-title">Все посты <span class="mono count">{posts.length}</span></h1>
     <div class="chips filters">
