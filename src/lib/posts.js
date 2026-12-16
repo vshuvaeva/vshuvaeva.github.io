@@ -1,7 +1,10 @@
 import config from '../../site.config.mjs';
 import channel from '../../content/channel.json';
 
-const raw = import.meta.glob('../../content/posts/*.json', { eager: true, import: 'default' });
+const scraped = import.meta.glob('../../content/posts/*.json', { eager: true, import: 'default' });
+// Посты, добавленные вручную: content/manual/<номер поста>.md.
+// Нужны, когда Telegram не отдаёт пост в веб-версии (например, если в нём таблица).
+const manual = import.meta.glob('../../content/manual/*.md', { eager: true, query: '?raw', import: 'default' });
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 export const url = (p = '/') => (/^https?:/.test(p) ? p : BASE + (p.startsWith('/') ? p : '/' + p));
@@ -106,6 +109,85 @@ const tidyCode = (html) =>
     .replace(/<pre>(\s|<br\s*\/?>)+/g, '<pre>')
     .replace(/(\s|<br\s*\/?>)+<\/pre>/g, '</pre>')
     .replace(/<\/pre>(\s*<br\s*\/?>){1,2}/g, '</pre>');
+
+// ── Ручные посты: простая разметка ──────────────────────────────────────────
+// Пустая строка — абзац, ``` — блок кода, строки с | или табуляцией — таблица,
+// **жирный**, `код`, [текст](ссылка), голые ссылки становятся кликабельными.
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+const inline = (s) =>
+  esc(s)
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+
+const isTableRow = (l) => l.includes('\t') || /^\s*\|.*\|\s*$/.test(l);
+const cells = (l) =>
+  (l.includes('\t') ? l.split('\t') : l.trim().replace(/^\||\|$/g, '').split('|')).map((c) => inline(c.trim()));
+
+function renderManual(md) {
+  const lines = md.replace(/\r\n?/g, '\n').split('\n');
+  let out = '';
+  let afterBlock = false;
+  const block = (html) => {
+    out = out.replace(/(<br\/>)+$/, '') + html;
+    afterBlock = true;
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^```/.test(line)) {
+      const code = [];
+      while (++i < lines.length && !/^```/.test(lines[i])) code.push(lines[i]);
+      block(`<pre>${esc(code.join('\n'))}</pre>`);
+      continue;
+    }
+    if (isTableRow(line)) {
+      const rows = [];
+      while (i < lines.length && isTableRow(lines[i])) {
+        if (!/^[\s|:\-\t]+$/.test(lines[i])) rows.push(cells(lines[i]));
+        i++;
+      }
+      i--;
+      const [head, ...body] = rows;
+      block(
+        `<div class="table-wrap"><table><thead><tr>${head.map((c) => `<th>${c}</th>`).join('')}</tr></thead>` +
+          `<tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`,
+      );
+      continue;
+    }
+    if (afterBlock && !line.trim()) continue;
+    out += (out && !afterBlock ? '<br/>' : '') + inline(line);
+    afterBlock = false;
+  }
+  return out.replace(/(<br\/>)+$/, '');
+}
+
+const manualPosts = Object.entries(manual).map(([file, md]) => {
+  const id = Number(file.match(/(\d+)\.md$/)?.[1]);
+  // Необязательная шапка: ---\ndate: 2026-12-16T10:33:00+03:00\n--- (нужна, только если поста нет в content/posts)
+  const fm = md.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);
+  const meta = Object.fromEntries((fm?.[1] || '').split(/\r?\n/).map((l) => l.split(/:\s*(.*)/s).slice(0, 2)));
+  const html = renderManual(fm ? md.slice(fm[0].length) : md);
+  return { id, meta, html, text: stripTags(html.replace(/<br\/>|<\/(tr|pre|table)>/g, '\n')) };
+});
+
+const raw = Object.fromEntries(Object.values(scraped).map((p) => [p.id, p]));
+for (const m of manualPosts) {
+  if (!m.id) continue;
+  const base = raw[m.id] || {
+    id: m.id,
+    date: m.meta.date || null,
+    url: `https://t.me/${config.channel}/${m.id}`,
+    views: null,
+    forwardedFrom: null,
+    images: [],
+    videos: [],
+    docs: [],
+    linkPreview: null,
+  };
+  raw[m.id] = { ...base, html: m.html, text: m.text, truncated: false };
+}
 
 function normalize(p) {
   const { title, marker, body } = splitTitle(p.html);

@@ -90,6 +90,15 @@ const jsonLd = [
     <div class="content" set:html={post.bodyHtml} />
 
     {
+      post.truncated && (
+        <p class="truncated">
+          Это начало поста — целиком он доступен в{' '}
+          <a href={post.url} target="_blank" rel="noopener" data-track="discuss_click">Telegram ↗</a>
+        </p>
+      )
+    }
+
+    {
       post.linkPreview?.url && (
         <a class="card preview" href={post.linkPreview.url} target="_blank" rel="noopener">
           {post.linkPreview.site && <span class="mono site">{post.linkPreview.site}</span>}
@@ -247,6 +256,44 @@ const jsonLd = [
     padding: 4px 0 4px 18px;
     border-left: 3px solid var(--accent);
     color: var(--muted);
+  }
+  .content :global(.table-wrap) {
+    overflow-x: auto;
+    margin: 16px 0;
+  }
+  .content :global(table) {
+    border-collapse: collapse;
+    font-size: 15px;
+    line-height: 1.5;
+    min-width: 60%;
+  }
+  .content :global(th),
+  .content :global(td) {
+    border: 1px solid var(--line);
+    padding: 8px 14px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .content :global(th) {
+    background: var(--accent-soft);
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .content :global(td) {
+    font-family: var(--mono);
+    font-size: 14px;
+  }
+  .truncated {
+    margin-top: 24px;
+    padding: 14px 18px;
+    border-radius: var(--radius);
+    background: var(--accent-soft);
+    color: var(--ink-2);
+    font-size: 15px;
+  }
+  .truncated a {
+    color: var(--accent);
+    font-weight: 700;
   }
   .content :global(.spoiler) {
     background: var(--line-strong);

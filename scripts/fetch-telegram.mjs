@@ -86,11 +86,46 @@ async function parsePost($, wrap) {
   if (HIDDEN.has(id)) return { id, hidden: true };
 
   const textEl = msg.find('.tgme_widget_message_text').first();
-  const html = textEl.length ? cleanHtml($, textEl) : '';
-  const text = textEl.length ? textEl.text().trim() : '';
+  let html = textEl.length ? cleanHtml($, textEl) : '';
+  let text = textEl.length ? textEl.text().trim() : '';
 
   const images = [];
   let n = 0;
+
+  // Telegram не показывает в веб-версии посты с «неподдерживаемым» содержимым
+  // (например, с таблицей). Тогда берём начало текста из превью поста (~1000 символов),
+  // а полный текст можно положить в content/manual/<id>.md
+  let truncated = false;
+  if (!text && msg.find('.message_media_not_supported').length) {
+    try {
+      const page = cheerio.load(await get(`https://t.me/${config.channel}/${id}`));
+      const desc = (page('meta[property="og:description"]').attr('content') || '').trim();
+      if (desc) {
+        text = desc;
+        html = desc
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/\n/g, '<br/>');
+        truncated = true;
+      }
+      // Картинка из превью — только если это не аватарка канала
+      let img = page('meta[property="og:image"]').attr('content');
+      if (img && !/telegram\.org\/img/.test(img)) {
+        if (img.startsWith('//')) img = 'https:' + img;
+        const buf = await get(img, true);
+        const avatar = path.join(MEDIA_DIR, 'avatar.jpg');
+        const same = (await exists(avatar)) && Buffer.compare(buf, await fs.readFile(avatar)) === 0;
+        if (!same) {
+          const name = `${id}-${++n}.${extOf(img)}`;
+          await fs.writeFile(path.join(MEDIA_DIR, name), buf);
+          images.push(`/media/${name}`);
+        }
+      }
+    } catch (err) {
+      console.warn(`Пост #${id}: не удалось взять превью —`, err.message);
+    }
+  }
   for (const a of msg.find('.tgme_widget_message_photo_wrap').toArray()) {
     const url = bgUrl($(a).attr('style'));
     if (url) images.push(await download(url, `${id}-${++n}.${extOf(url)}`));
@@ -135,6 +170,7 @@ async function parsePost($, wrap) {
     videos,
     docs,
     linkPreview,
+    ...(truncated ? { truncated: true } : {}),
   };
 }
 
